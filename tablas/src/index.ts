@@ -19,7 +19,7 @@ const app= express();
 
 app.get("/health",(_req: Request, res: Response) =>{
 
-    res.json({ status: "ok", servicio: "reservas", sistema: "SantaMarianitaSurf" });
+    res.json({ status: "ok", servicio: "tablas", sistema: "SantaMarianitaSurf" });
 });
 
 

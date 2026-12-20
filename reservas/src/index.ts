@@ -6,7 +6,6 @@ import path from "node:path"
 import { llamar, aHttp } from "./tablas-grpc";
 
 const PORT= Number(process.env.PORT?? 3000);
-const INVENTARIO_URL= process.env.INVENTARIO_URL ?? "http://localhost:3001";
 const TIMEOUT_MS = Number(process.env.TIMEOUT_MS ?? 2000);
 const REPORTE_N =Number(process.env.REPORTE_N?? 8_000_000)
 
@@ -25,7 +24,7 @@ app.use(express.json());
 // consulta salud del servicio
 app.get ("/health",(_req: Request, res: Response) =>{
 
-    res.json({status:"ok",servicio: "reservas"});
+    res.json({ status: "ok", servicio: "reservas", sistema: "SantaMarianitaSurf" });
 });
 
 /// listado de reservas
@@ -34,6 +33,20 @@ app.get("/reservas",(_req: Request, res: Response) =>{
     res.json(reservas);
 
 });
+
+app.get("/turnos/:id", async (req: Request<{ id: string }>, res: Response) => {
+  try {
+    const cupo = await llamar<{ recurso: string; disponible: number }>(
+      "ConsultarCupo",
+      { recurso: req.params.id },
+    );
+    res.json({ id: cupo.recurso, disponible: cupo.disponible });
+  } catch (error) {
+    const { status, cuerpo } = aHttp(error);
+    res.status(status).json(cuerpo);
+  }
+});
+
 // saervicio de ingreso de reservas
 
 app.post("/reservas",async(req: Request, res: Response )=>{
@@ -107,7 +120,7 @@ app.get("/reporte/worker", async (req: Request, res: Response )=>{
 // puerto en el que escucha
 app.listen(PORT,()=>{
 
-console.log("servivio de reservas escuchando en el puerto: "+PORT+ " tablas: "+INVENTARIO_URL+ " timeout: "+TIMEOUT_MS+"ms");        
+console.log("servivio de reservas escuchando en el puerto: " + PORT + " timeout: " + TIMEOUT_MS + "ms");        
 
 
 });
