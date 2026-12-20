@@ -3,20 +3,23 @@ import { iniciarGrpc } from "./grpc";
 
 const PORT= Number(process.env.PORT??3001);
 
-const RETARDO_MS=Number(process.env.RETARDO_MS??1000);
-const cupos= new Map<string,number>([
-["Laptop-14",5],
-["MOUSE-USB",40],
-["TECLADO-ES",12],
-["MONITOR-24",0]
-
+const RETARDO_MS = Number(process.env.RETARDO_MS ?? 0);
+const cupos = new Map<string, number>([
+  ["MANANA", 20],
+  ["TARDE", 3],
+  ["ATARDECER", 0],
+  ["AMANECER", 12],
+  ["NOCTURNA", 0],
+  ["SABADO-MANANA", 10],
+  ["SABADO-TARDE", 6],
+  ["DOMINGO-MANANA", 10],
 ]);
 const esperar = (ms:number)=> new Promise <void>((r)=> setTimeout(r,ms));
 const app= express();
 
 app.get("/health",(_req: Request, res: Response) =>{
 
-    res.json({status:"ok",servicio: "tablas"});
+    res.json({ status: "ok", servicio: "reservas", sistema: "SantaMarianitaSurf" });
 });
 
 
