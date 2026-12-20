@@ -1,6 +1,6 @@
 services:
-  inventario:
-    build: ./inventario
+  tablas:
+    build: ./tablas
     ports:
       - "3001:3001"
     healthcheck:
@@ -9,10 +9,10 @@ services:
       timeout: 3s
       retries: 3
 
-  pedidos:
-    build: ./pedidos
+  reservas:
+    build: ./reservas
     environment:
-      INVENTARIO_URL: "http://inventario:3001"
+      INVENTARIO_URL: "http://tablas:3001"
     ports:
       - "3000:3000"
     healthcheck:

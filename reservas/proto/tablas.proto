@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package tablas;
+
+service Tablas {
+  rpc ConsultarCupo (SolicitudCupo) returns (Cupo);
+}
+
+message SolicitudCupo {
+  string recurso = 1;
+}
+
+message Cupo {
+  string recurso = 1;
+  int32 disponible = 2;
+}

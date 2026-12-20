@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto"; // ES PARA GENERAR VALORES ALEATOREOS
 import {contarPrimos} from "./calculo"; ///
 import {Worker} from "node:worker_threads"; // importar el uso de lworker 
 import path from "node:path"
-import { llamar, aHttp } from "./inventario-grpc";
+import { llamar, aHttp } from "./tablas-grpc";
 
 const PORT= Number(process.env.PORT?? 3000);
 const INVENTARIO_URL= process.env.INVENTARIO_URL ?? "http://localhost:3001";
@@ -11,34 +11,34 @@ const TIMEOUT_MS = Number(process.env.TIMEOUT_MS ?? 2000);
 const REPORTE_N =Number(process.env.REPORTE_N?? 8_000_000)
 
 
-interface Pedido {
+interface Reserva {
     id: string;
-    sku: string;
+    recurso: string;
     cantidad: number;
     creadoEn: string;
 }
 
-const pedidos: Pedido []=[];
+const reservas: Reserva []=[];
 const app= express();
 app.use(express.json());
 
 // consulta salud del servicio
 app.get ("/health",(_req: Request, res: Response) =>{
 
-    res.json({status:"ok",servicio: "pedidos"});
+    res.json({status:"ok",servicio: "reservas"});
 });
 
-/// listado de pedidos
-app.get("/pedidos",(_req: Request, res: Response) =>{
+/// listado de reservas
+app.get("/reservas",(_req: Request, res: Response) =>{
 
-    res.json(pedidos);
+    res.json(reservas);
 
 });
-// saervicio de ingreso de pedidos
+// saervicio de ingreso de reservas
 
-app.post("/pedidos",async(req: Request, res: Response )=>{
-const {sku, cantidad}= req.body??{};
-if (typeof sku !== "string" || typeof cantidad !== "number" || cantidad <=0){
+app.post("/reservas",async(req: Request, res: Response )=>{
+const {recurso, cantidad}= req.body??{};
+if (typeof recurso !== "string" || typeof cantidad !== "number" || cantidad <=0){
      res.status(400).json ({error: " tipos de datos incorrectos o cantidad negativa"});
      return;
 
@@ -46,19 +46,19 @@ if (typeof sku !== "string" || typeof cantidad !== "number" || cantidad <=0){
 const inicio = performance.now(); // tomar el tiempo de inicio
 
 try{
-        const stock = await llamar<{ sku: string; disponible: number }>("ConsultarStock", { sku });
-        if(stock.disponible < cantidad){
-            res.status(409).json ({error: "stock insuficiente "+ " disponible: "+stock.disponible});
+        const cupos = await llamar<{ recurso: string; disponible: number }>("ConsultarCupo", { recurso });
+        if(cupos.disponible < cantidad){
+            res.status(409).json ({error: "cupos insuficiente "+ " disponible: "+cupos.disponible});
             return;
         }
-        const pedido: Pedido = {id : randomUUID(), sku, cantidad, creadoEn: new Date().toISOString()};
-        pedidos.push(pedido);
+        const pedido: Reserva = {id : randomUUID(), recurso, cantidad, creadoEn: new Date().toISOString()};
+        reservas.push(pedido);
         res.status(201).json(pedido);
 
     } catch (error) {
             const duracionMs= Math.round( performance.now() - inicio);
             const { status, cuerpo } = aHttp(error);
-            console.error("[pedidos] " + cuerpo.error + ": " + cuerpo.motivo);
+            console.error("[reservas] " + cuerpo.error + ": " + cuerpo.motivo);
             res.status(status).json({ ...cuerpo, duracionMs });
 }
 });
@@ -107,7 +107,7 @@ app.get("/reporte/worker", async (req: Request, res: Response )=>{
 // puerto en el que escucha
 app.listen(PORT,()=>{
 
-console.log("servivio de pedidos escuchando en el puerto: "+PORT+ " inventario: "+INVENTARIO_URL+ " timeout: "+TIMEOUT_MS+"ms");        
+console.log("servivio de reservas escuchando en el puerto: "+PORT+ " tablas: "+INVENTARIO_URL+ " timeout: "+TIMEOUT_MS+"ms");        
 
 
 });
