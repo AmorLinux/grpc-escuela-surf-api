@@ -19,6 +19,12 @@ interface Reserva {
     disponible: number;
 }
 
+interface EntradaIdem {
+  huella: string;
+  estado: "enCurso" | "listo";
+  registro?: Reserva;
+}
+
 interface ResultadoReserva {
   id: string;
   recurso: string;
@@ -29,6 +35,9 @@ interface ResultadoReserva {
 }
 
 const reservas: Reserva []=[];
+const idem = new Map<string, EntradaIdem>();
+
+
 const app= express();
 app.use(express.json());
 
@@ -61,25 +70,43 @@ app.get("/turnos/:id", async (req: Request<{ id: string }>, res: Response) => {
 // saervicio de ingreso de reservas
 
 app.post("/reservas", async (req: Request, res: Response) => {
+  // 1. validar
   const { recurso, cantidad, solicitante } = req.body ?? {};
-
   if (
     typeof recurso !== "string" || recurso.trim() === "" ||
     !Number.isInteger(cantidad) || cantidad <= 0 ||
     typeof solicitante !== "string" || solicitante.trim() === ""
   ) {
-    res.status(400).json({
-      error: "DATOS_INVALIDOS",
-      motivo: "recurso y solicitante son obligatorios; cantidad debe ser un entero mayor que 0",
-    });
+    res.status(400).json({ error: "DATOS_INVALIDOS", motivo: "..." });
     return;
   }
 
+  // 2. idempotencia
+  const clave = req.header("Idempotency-Key") ?? randomUUID();
+  const huella = JSON.stringify({ recurso, cantidad, solicitante });
+
+  const previa = idem.get(clave);
+  if (previa) {
+    if (previa.huella !== huella) {
+      res.status(422).json({ error: "CLAVE_REUTILIZADA", motivo: "la clave ya se usó con otros datos" });
+      return;
+    }
+    if (previa.estado === "enCurso") {
+      res.status(409).json({ error: "CLAVE_EN_CURSO", motivo: "la solicitud con esa clave sigue en proceso" });
+      return;
+    }
+    res.setHeader("Idempotent-Replayed", "true");
+    res.status(201).json(previa.registro);
+    return;
+  }
+
+  idem.set(clave, { huella, estado: "enCurso" });   // antes del primer await
+
+  // 3. operación nueva
   try {
-    const clave = req.header("Idempotency-Key") ?? randomUUID();
     const resultado = await llamar<ResultadoReserva>("Reservar", {
       recurso, cantidad, solicitante,
-      clave_idempotencia: clave,
+      clave_idempotencia: clave,          // ojo: la misma clave de arriba
     });
 
     const reserva: Reserva = {
@@ -90,9 +117,12 @@ app.post("/reservas", async (req: Request, res: Response) => {
       disponible: resultado.disponible,
       creadoEn: new Date().toISOString(),
     };
+
     reservas.push(reserva);
+    idem.set(clave, { huella, estado: "listo", registro: reserva });
     res.status(201).json(reserva);
   } catch (error) {
+    idem.delete(clave);
     const { status, cuerpo } = aHttp(error);
     res.status(status).json(cuerpo);
   }
