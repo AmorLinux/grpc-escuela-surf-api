@@ -98,6 +98,14 @@ app.post("/reservas", async (req: Request, res: Response) => {
     res.setHeader("Idempotent-Replayed", "true");
     res.status(201).json(previa.registro);
     return;
+    }
+  
+  if (recurso === "TARDE" && cantidad > 1) {
+  res.status(422).json({
+    error: "REGLA_NEGOCIO",
+    motivo: "en el turno TARDE se permite máximo 1 tabla por reserva",
+  });
+  return;
   }
 
   idem.set(clave, { huella, estado: "enCurso" });   // antes del primer await
