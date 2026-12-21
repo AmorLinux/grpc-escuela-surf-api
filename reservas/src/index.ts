@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto"; // ES PARA GENERAR VALORES ALEATOREOS
 import {contarPrimos} from "./calculo"; ///
 import {Worker} from "node:worker_threads"; // importar el uso de lworker 
 import path from "node:path"
-import { llamar, aHttp } from "./tablas-grpc";
+import { llamar, llamarConReintentos, aHttp } from "./tablas-grpc";
 
 const PORT= Number(process.env.PORT?? 3000);
 const TIMEOUT_MS = Number(process.env.TIMEOUT_MS ?? 2000);
@@ -77,7 +77,7 @@ app.post("/reservas", async (req: Request, res: Response) => {
     !Number.isInteger(cantidad) || cantidad <= 0 ||
     typeof solicitante !== "string" || solicitante.trim() === ""
   ) {
-    res.status(400).json({ error: "DATOS_INVALIDOS", motivo: "..." });
+    res.status(400).json({ error: "DATOS_INVALIDOS", motivo: "Los tipos de datos ingresados no son correctos" });
     return;
   }
 
@@ -104,7 +104,7 @@ app.post("/reservas", async (req: Request, res: Response) => {
 
   // 3. operación nueva
   try {
-    const resultado = await llamar<ResultadoReserva>("Reservar", {
+    const resultado = await llamarConReintentos<ResultadoReserva>("Reservar", {
       recurso, cantidad, solicitante,
       clave_idempotencia: clave,          // ojo: la misma clave de arriba
     });

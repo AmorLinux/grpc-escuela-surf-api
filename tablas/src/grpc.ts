@@ -37,9 +37,16 @@ interface ResultadoReserva {
   repetida: boolean;
 }
 
+interface EntradaIdem {
+  huella: string;
+  resultado: ResultadoReserva;
+}
+
+
 const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export function iniciarGrpc(cupos: Map<string, number>, retardoMs: number) {
+  const idem = new Map<string, EntradaIdem>();
   async function consultarCupo(
     call: grpc.ServerUnaryCall<SolicitudCupo, Cupo>,
     callback: grpc.sendUnaryData<Cupo>,
@@ -57,14 +64,37 @@ export function iniciarGrpc(cupos: Map<string, number>, retardoMs: number) {
   call: grpc.ServerUnaryCall<SolicitudReserva, ResultadoReserva>,
   callback: grpc.sendUnaryData<ResultadoReserva>,
 ) {
-  const { recurso, cantidad, solicitante } = call.request;
+  const { recurso, cantidad, solicitante, clave_idempotencia } = call.request;
 
   if (!Number.isInteger(cantidad) || cantidad <= 0) {
     callback({ code: grpc.status.INVALID_ARGUMENT, details: "cantidad inválida" });
     return;
   }
 
+  const huella = JSON.stringify({ recurso, cantidad, solicitante });
+
+  // (a) atajo: si ya está, ni esperamos el retardo
+  const ya = idem.get(clave_idempotencia);
+  if (ya) {
+    if (ya.huella !== huella) {
+      callback({ code: grpc.status.ALREADY_EXISTS, details: "clave reutilizada con otros datos" });
+      return;
+    }
+    callback(null, { ...ya.resultado, repetida: true });
+    return;
+  }
+
   if (retardoMs > 0) await esperar(retardoMs);   // el retardo SOLO antes de descontar
+
+  const otra = idem.get(clave_idempotencia);
+  if (otra) {
+    if (otra.huella !== huella) {
+      callback({ code: grpc.status.ALREADY_EXISTS, details: "clave reutilizada con otros datos" });
+      return;
+    }
+    callback(null, { ...otra.resultado, repetida: true });
+    return;
+  }
 
   const disponible = cupos.get(recurso);
   if (disponible === undefined) {
@@ -76,13 +106,19 @@ export function iniciarGrpc(cupos: Map<string, number>, retardoMs: number) {
     return;
   }
 
-  cupos.set(recurso, disponible - cantidad);      // descuento
-  callback(null, {
+
+   cupos.set(recurso, disponible - cantidad);
+
+  const resultado: ResultadoReserva = {
     id: randomUUID(),
-    recurso, cantidad, solicitante,
+    recurso,
+    cantidad,
+    solicitante,
     disponible: disponible - cantidad,
     repetida: false,
-  });
+  };
+  idem.set(clave_idempotencia, { huella, resultado });
+  callback(null, resultado);
 }
 
 
