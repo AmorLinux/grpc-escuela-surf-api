@@ -1,6 +1,5 @@
 import express, {Request, Response} from "express";
 import {randomUUID} from "node:crypto"; // ES PARA GENERAR VALORES ALEATOREOS
-import {contarPrimos} from "./calculo"; ///
 import {Worker} from "node:worker_threads"; // importar el uso de lworker 
 import path from "node:path"
 import { llamar, llamarConReintentos, aHttp } from "./tablas-grpc";
@@ -154,14 +153,6 @@ app.post("/reservas", async (req: Request, res: Response) => {
         const n = Number(req.query.n ?? REPORTE_N);
         return Number.isInteger(n) && n>0 && n<=50_000_000 ? n : REPORTE_N;
     };
-
-app.get("/reporte/bloqueante",(req: Request, res: Response )=>{
-    const n= leerN(req);
-    const inicio= performance.now();
-    const primos= contarPrimos(n);
-    const duracionMs=Math.round(performance.now()-inicio);
-    res.json({modo:"bloqueando",n, primos, duracionMs});
-});
 
 /// con el hilo del worker
 // importar libreria de path y worker

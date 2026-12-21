@@ -3,21 +3,24 @@ services:
     build: ./tablas
     ports:
       - "3001:3001"
+      - "50051:50051"
     healthcheck:
-      test: ["CMD","wget","-q0-","http://localhost:3001/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/health"]
       interval: 10s
       timeout: 3s
       retries: 3
 
   reservas:
     build: ./reservas
+    depends_on:
+      tablas:
+        condition: service_healthy
     environment:
-      INVENTARIO_URL: "http://tablas:3001"
+      TABLAS_GRPC: "tablas:50051"
     ports:
       - "3000:3000"
     healthcheck:
-      test: ["CMD", "wget", "-q0-", "http://localhost:3000/health"]
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/health"]
       interval: 10s
       timeout: 3s
       retries: 3
-      
