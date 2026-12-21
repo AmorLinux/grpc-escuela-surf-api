@@ -1,5 +1,10 @@
-import {parentPort, workerData} from "node:worker_threads";
-import {contarPrimos} from "./calculo";
+import { parentPort, workerData } from "node:worker_threads";
+import { calcularReporteA, type RecursoReporte } from "./reporte";
 
-const {n}=workerData as {n: number};
-parentPort?.postMessage(contarPrimos(n));
+const { sistema, n, recursos } = workerData as {
+  sistema: string;
+  n: number;
+  recursos: RecursoReporte[];
+};
+
+parentPort?.postMessage(calcularReporteA(sistema, n, recursos));

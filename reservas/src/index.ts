@@ -4,10 +4,17 @@ import {contarPrimos} from "./calculo"; ///
 import {Worker} from "node:worker_threads"; // importar el uso de lworker 
 import path from "node:path"
 import { llamar, llamarConReintentos, aHttp } from "./tablas-grpc";
+import type { FilaReporte } from "./reporte";
 
 const PORT= Number(process.env.PORT?? 3000);
 const TIMEOUT_MS = Number(process.env.TIMEOUT_MS ?? 2000);
-const REPORTE_N =Number(process.env.REPORTE_N?? 8_000_000)
+const REPORTE_N = Number(process.env.REPORTE_N ?? 25_000_000); // el n por defecto de tu tarjeta
+
+const RECURSOS_TARJETA = [
+  { id: "MANANA", cupo: 20 },
+  { id: "TARDE", cupo: 3 },
+  { id: "ATARDECER", cupo: 0 },
+];
 
 
 interface Reserva {
@@ -32,6 +39,11 @@ interface ResultadoReserva {
   solicitante: string;
   disponible: number;
   repetida: boolean;
+}
+
+interface SalidaReporte {
+  registros: number;
+  recursos: FilaReporte[];
 }
 
 const reservas: Reserva []=[];
@@ -156,25 +168,27 @@ app.get("/reporte/bloqueante",(req: Request, res: Response )=>{
 //import {Worker} from "node:worker_threads"; // importar el uso de lworker 
 //import path from "node:path"
 
-function contarPrimosenWorker(n:number): Promise<number>{
+function calcularReporteEnWorker(n: number): Promise<SalidaReporte> {
+  return new Promise((resolve, reject) => {
+    const archivo = path.join(__dirname, "worker-reporte.js");
+    const w = new Worker(archivo, {
+      workerData: { sistema: "SantaMarianitaSurf", n, recursos: RECURSOS_TARJETA },
+    });
+    w.once("message", resolve);
+    w.once("error", reject);
+  });
+}
 
-    return new Promise (( resolve,reject)=>{
-            const archivo = path.join (__dirname, "worker-reporte.js");
-            const w= new Worker(archivo, {workerData:{n}});
-        w.once("message",(primos: number) => resolve(primos) );
-        w.once("error",reject);
-
-        });
-
-};
-
-app.get("/reporte/worker", async (req: Request, res: Response )=>{
- const n= leerN(req);
-    const inicio= performance.now();
-    const primos= await contarPrimosenWorker(n);
-    const duracionMs=Math.round(performance.now()-inicio);
-    res.json({modo:"worker",n, primos, duracionMs});
-
+app.get("/reporte", async (req: Request, res: Response) => {
+  const n = leerN(req);
+  const inicio = performance.now();
+  try {
+    const salida = await calcularReporteEnWorker(n);
+    const duracionMs = Math.round(performance.now() - inicio);
+    res.json({ ...salida, duracionMs });
+  } catch (e) {
+    res.status(500).json({ error: "ERROR_INTERNO", motivo: String(e) });
+  }
 });
 
 // puerto en el que escucha
