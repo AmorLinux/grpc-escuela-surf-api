@@ -24,8 +24,6 @@ app.get("/health",(_req: Request, res: Response) =>{
 
 
 app.get("/cupos/:recurso", async (req: Request<{recurso: string}>,res: Response) =>{
-
-    if(RETARDO_MS>0) await esperar ( RETARDO_MS);
     
     const disponible= cupos.get(req.params.recurso);
 

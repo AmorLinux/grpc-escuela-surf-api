@@ -2,8 +2,11 @@ syntax = "proto3";
 
 package tablas;
 
+
+
 service Tablas {
   rpc ConsultarCupo (SolicitudCupo) returns (Cupo);
+  rpc Reservar (SolicitudReserva) returns (ResultadoReserva);
 }
 
 message SolicitudCupo {
@@ -13,4 +16,20 @@ message SolicitudCupo {
 message Cupo {
   string recurso = 1;
   int32 disponible = 2;
+}
+
+message SolicitudReserva {
+  string recurso = 1;
+  int32 cantidad = 2;
+  string solicitante = 3;
+  string clave_idempotencia = 4;
+}
+
+message ResultadoReserva {
+  string id = 1;
+  string recurso = 2;
+  int32 cantidad = 3;
+  string solicitante = 4;
+  int32 disponible = 5;
+  bool repetida = 6;
 }

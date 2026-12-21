@@ -15,6 +15,17 @@ interface Reserva {
     recurso: string;
     cantidad: number;
     creadoEn: string;
+    solicitante: string;
+    disponible: number;
+}
+
+interface ResultadoReserva {
+  id: string;
+  recurso: string;
+  cantidad: number;
+  solicitante: string;
+  disponible: number;
+  repetida: boolean;
 }
 
 const reservas: Reserva []=[];
@@ -49,31 +60,42 @@ app.get("/turnos/:id", async (req: Request<{ id: string }>, res: Response) => {
 
 // saervicio de ingreso de reservas
 
-app.post("/reservas",async(req: Request, res: Response )=>{
-const {recurso, cantidad}= req.body??{};
-if (typeof recurso !== "string" || typeof cantidad !== "number" || cantidad <=0){
-     res.status(400).json ({error: " tipos de datos incorrectos o cantidad negativa"});
-     return;
+app.post("/reservas", async (req: Request, res: Response) => {
+  const { recurso, cantidad, solicitante } = req.body ?? {};
 
-}
-const inicio = performance.now(); // tomar el tiempo de inicio
+  if (
+    typeof recurso !== "string" || recurso.trim() === "" ||
+    !Number.isInteger(cantidad) || cantidad <= 0 ||
+    typeof solicitante !== "string" || solicitante.trim() === ""
+  ) {
+    res.status(400).json({
+      error: "DATOS_INVALIDOS",
+      motivo: "recurso y solicitante son obligatorios; cantidad debe ser un entero mayor que 0",
+    });
+    return;
+  }
 
-try{
-        const cupos = await llamar<{ recurso: string; disponible: number }>("ConsultarCupo", { recurso });
-        if(cupos.disponible < cantidad){
-            res.status(409).json ({error: "cupos insuficiente "+ " disponible: "+cupos.disponible});
-            return;
-        }
-        const pedido: Reserva = {id : randomUUID(), recurso, cantidad, creadoEn: new Date().toISOString()};
-        reservas.push(pedido);
-        res.status(201).json(pedido);
+  try {
+    const clave = req.header("Idempotency-Key") ?? randomUUID();
+    const resultado = await llamar<ResultadoReserva>("Reservar", {
+      recurso, cantidad, solicitante,
+      clave_idempotencia: clave,
+    });
 
-    } catch (error) {
-            const duracionMs= Math.round( performance.now() - inicio);
-            const { status, cuerpo } = aHttp(error);
-            console.error("[reservas] " + cuerpo.error + ": " + cuerpo.motivo);
-            res.status(status).json({ ...cuerpo, duracionMs });
-}
+    const reserva: Reserva = {
+      id: resultado.id,
+      recurso: resultado.recurso,
+      cantidad: resultado.cantidad,
+      solicitante: resultado.solicitante,
+      disponible: resultado.disponible,
+      creadoEn: new Date().toISOString(),
+    };
+    reservas.push(reserva);
+    res.status(201).json(reserva);
+  } catch (error) {
+    const { status, cuerpo } = aHttp(error);
+    res.status(status).json(cuerpo);
+  }
 });
 
 
